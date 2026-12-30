@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B3-1 발표 자료</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#111;color:#232f3e;font-family:"Apple SD Gothic Neo",system-ui,sans-serif;height:100vh;display:grid;place-items:center;overflow:hidden}
+section{display:none;width:min(100vw,177.78vh);aspect-ratio:16/9;background:#fff;flex-direction:column;font-size:min(1.75vw,3.1vh);overflow:hidden}
+section.on{display:flex}
+h1{font-size:2.6em;line-height:1.3}
+h2{background:#232f3e;color:#fff;font-size:1.7em;padding:.6em 1.1em;border-bottom:.15em solid #e87722}
+.msg{color:#c45f10;font-weight:700;padding:.8em 1.9em 0}
+.body{flex:1;min-height:0;display:flex;gap:1.2em;padding:1em 1.9em 1.6em}
+.col{flex-direction:column}
+table{border-collapse:collapse;width:100%;align-self:flex-start;flex:none}
+th,td{border:1px solid #d5d9de;padding:.35em .8em;text-align:left}
+th{background:#232f3e;color:#fff}
+ul{list-style:none;line-height:1.5}
+li{margin-bottom:.6em}
+img{flex:1;min-width:0;min-height:0;object-fit:contain;object-position:top}
+img.cut{object-fit:cover}
+.cover{background:#232f3e;color:#fff;justify-content:center;padding:0 3em;gap:1em}
+.cover b{color:#e87722}
+nav{position:fixed;bottom:8px;right:12px;display:flex;gap:8px;align-items:center;background:#000a;color:#fff;padding:4px 10px;border-radius:20px;font-size:14px}
+button{background:none;border:0;color:#fff;font-size:18px;cursor:pointer;padding:0 8px}
+@media print{body{display:block;height:auto;overflow:visible;background:#fff}section{display:flex!important;width:100%;page-break-after:always}nav{display:none}}
+</style>
+
+<section class="cover">
+<b>B3-1 · 클라우드와 AI API</b>
+<h1>내가 만든 웹사이트를 인터넷에 올려<br>누구나 쓰게 하기</h1>
+<p>AWS VPC · EC2 · Nginx · IAM | 2026-12-30</p>
+<p>← → 키 또는 화면 클릭으로 넘기기</p>
+</section>
+
+<section>
+<h2>1. 목표</h2>
+<p class="msg">네트워크를 직접 만들고, 최소 권한으로, 외부에서 접속되는 서비스를 배포한다</p>
+<div class="body"><table>
+<tr><th>요구 사항</th><th>결과</th></tr>
+<tr><td>VPC, Public Subnet, IGW, 0.0.0.0/0 경로</td><td>완료</td></tr>
+<tr><td>EC2에 Nginx 설치, localhost 200</td><td>완료</td></tr>
+<tr><td>SSH는 내 IP만, HTTP는 전체 허용</td><td>완료</td></tr>
+<tr><td>IAM 최소 권한 (관리자 권한 없음)</td><td>완료</td></tr>
+<tr><td>외부 접속 증빙, 트러블슈팅 1건, 리소스 정리</td><td>완료</td></tr>
+</table></div>
+</section>
+
+<section>
+<h2>2. 아키텍처</h2>
+<p class="msg">요청은 IGW → Public Subnet → Security Group → EC2 순서로 들어온다</p>
+<div class="body"><img src="docs/architecture.png" alt="아키텍처 다이어그램"></div>
+</section>
+
+<section>
+<h2>3. 네트워크 구성</h2>
+<p class="msg">Route Table이 IGW를 가리켜야 Public Subnet이 된다</p>
+<div class="body col"><table>
+<tr><th>자원</th><th>설정</th><th>역할</th></tr>
+<tr><td>VPC</td><td>10.0.0.0/16</td><td>격리된 내 네트워크</td></tr>
+<tr><td>Subnet</td><td>10.0.1.0/24 · 2a</td><td>서버를 두는 구역</td></tr>
+<tr><td>Internet Gateway</td><td>VPC에 연결</td><td>인터넷과의 출입구</td></tr>
+<tr><td>Route Table</td><td>0.0.0.0/0 → IGW</td><td>바깥으로 가는 길 안내</td></tr>
+</table><img src="docs/images/vpc.png" alt="VPC 리소스 맵"></div>
+</section>
+
+<section>
+<h2>4. 접근 제어: Security Group</h2>
+<p class="msg">필요한 포트 두 개만 열고, SSH는 내 IP로 제한</p>
+<div class="body col"><table>
+<tr><th>포트</th><th>소스</th><th>이유</th></tr>
+<tr><td>22 (SSH)</td><td>내 IP /32</td><td>관리자만 접속</td></tr>
+<tr><td>80 (HTTP)</td><td>0.0.0.0/0</td><td>누구나 웹페이지 접속</td></tr>
+</table><img class="cut" src="docs/images/sg.png" alt="보안 그룹 인바운드 규칙"></div>
+</section>
+
+<section>
+<h2>5. 권한: IAM 최소 권한</h2>
+<p class="msg">루트 대신 EC2/VPC 권한만 가진 IAM 사용자로 작업</p>
+<div class="body"><ul style="flex:0 0 36%">
+<li>• 정책 codyssey-ec2-vpc</li>
+<li>• 서울 리전에서만 동작</li>
+<li>• AdministratorAccess 없음</li>
+<li>• S3, RDS 권한 없음</li>
+<li>• IAM은 "누가 AWS를 조작하나", SG는 "누가 서버에 들어오나"</li>
+</ul><img src="docs/images/iam.png" alt="IAM 사용자 권한"></div>
+</section>
+
+<section>
+<h2>6. 서버 배포</h2>
+<p class="msg">Ubuntu t3.micro에 Nginx 설치 → 서버 안에서 200 OK, 바깥 통신 200</p>
+<div class="body"><img class="cut" style="object-position:bottom" src="docs/images/nginx.png" alt="Nginx와 localhost 200"><img src="docs/images/outbound.png" alt="아웃바운드 통신"></div>
+</section>
+
+<section>
+<h2>7. 외부 접속 검증 (방식 A)</h2>
+<p class="msg">브라우저에서 http://&lt;퍼블릭IP&gt; → Hello Cloud</p>
+<div class="body"><img src="docs/images/access.png" alt="브라우저 접속 화면"></div>
+</section>
+
+<section>
+<h2>8. 트러블슈팅: 접속 시간 초과</h2>
+<p class="msg">80번 규칙을 지워 재현 → 원인은 서버가 아니라 Security Group</p>
+<div class="body col" style="font-size:.9em"><table>
+<tr><th>단계</th><th>내용</th></tr>
+<tr><td>증상</td><td>브라우저 ERR_TIMED_OUT</td></tr>
+<tr><td>가설</td><td>80번 인바운드 규칙이 없어 요청이 서버에 닿지 못한다</td></tr>
+<tr><td>검증</td><td>서버 안 curl 200 · Nginx 실행 중 · access.log에 외부 요청 없음</td></tr>
+<tr><td>조치 · 결과</td><td>80/tcp 0.0.0.0/0 추가 → Hello Cloud 표시</td></tr>
+<tr><td>재발 방지</td><td>퍼블릭 IP → Route Table → SG → Nginx 순서로 확인</td></tr>
+</table><div style="flex:1;min-height:0;display:flex;gap:1em"><img src="docs/images/trouble-error.png" alt="시간 초과 화면"><img class="cut" src="docs/images/trouble-server.png" alt="서버 내부 200"></div></div>
+</section>
+
+<section>
+<h2>9. 리소스 정리와 과금</h2>
+<p class="msg">안쪽 자원부터 삭제하고 청구서로 확인: USD 0.00 (반영이 늦을 수 있음)</p>
+<div class="body"><ul style="flex:0 0 34%">
+<li>① EC2 종료</li>
+<li>② EBS 볼륨 0개 확인</li>
+<li>③ 키 페어 삭제</li>
+<li>④ VPC 삭제 (서브넷·RT·IGW·SG 포함)</li>
+<li>⑤ NAT 게이트웨이 없음</li>
+<li>⑥ 청구서 확인</li>
+</ul><div class="col" style="flex:1;min-width:0;display:flex;gap:.6em"><img src="docs/images/cleanup.png" alt="VPC 삭제"><img src="docs/images/cleanup-billing.png" alt="청구서"></div></div>
+</section>
+
+<section>
+<h2>10. 배운 점</h2>
+<p class="msg">연결은 여러 설정이 모두 맞아야 된다</p>
+<div class="body"><ul>
+<li>• 퍼블릭 IP + IGW 경로 + Security Group + 실행 중인 웹 서버가 모두 필요하다</li>
+<li>• 시간 초과는 앞에서 막힌 것, 연결 거부는 서버까지 갔지만 받는 프로그램이 없는 것</li>
+<li>• 권한은 필요한 만큼만: 콘솔의 "액세스 거부" 표시는 최소 권한이 동작한다는 뜻</li>
+<li>• Stop과 Terminate는 다르다. 남은 디스크와 IP는 계속 과금될 수 있다</li>
+<li>• 가입 방식부터 확인: 간편 가입 계정은 서울 리전과 IAM 콘솔 로그인을 쓸 수 없었다</li>
+</ul></div>
+</section>
+
+<nav><button onclick="go(i-1)" aria-label="이전">‹</button><span id="n"></span><button onclick="go(i+1)" aria-label="다음">›</button></nav>
+<script>
+const s=document.querySelectorAll('section');let i=0;
+function go(k){s[i].classList.remove('on');i=Math.max(0,Math.min(s.length-1,k));s[i].classList.add('on');n.textContent=(i+1)+' / '+s.length;history.replaceState(0,'','#'+(i+1))}
+addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();go(i+1)}if(['ArrowLeft','PageUp'].includes(e.key))go(i-1);if(e.key==='Home')go(0);if(e.key==='End')go(s.length-1)});
+addEventListener('click',e=>{if(!e.target.closest('nav'))go(i+(e.clientX<innerWidth/3?-1:1))});
+go((+location.hash.slice(1)||1)-1);
+</script>
+</html>
